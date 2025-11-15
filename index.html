@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="cs">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Jednoduchý web MP3 přehrávač</title>
+    <style>
+         :root {
+            --bg: #0f1720;
+            --card: #0b1220;
+            --accent: #06b6d4;
+            --muted: #94a3b8;
+            --glass: rgba(255, 255, 255, 0.04)
+        }
+        
+        * {
+            box-sizing: border-box
+        }
+        
+        body {
+            font-family: Inter, system-ui, Segoe UI, Roboto, Arial;
+            background: linear-gradient(180deg, #041025 0%, #071426 100%);
+            color: #e6eef6;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px
+        }
+        
+        .player {
+            width: 960px;
+            max-width: 100%;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.01));
+            border-radius: 12px;
+            padding: 18px;
+            box-shadow: 0 10px 30px rgba(2, 6, 23, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.03)
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 320px;
+            gap: 16px
+        }
+        
+        .left {
+            padding: 12px
+        }
+        
+        .right {
+            background: var(--card);
+            border-radius: 8px;
+            padding: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.02)
+        }
+        
+        h1 {
+            font-size: 18px;
+            margin: 0 0 8px
+        }
+        
+        p.sub {
+            color: var(--muted);
+            margin: 0 0 12px;
+            font-size: 13px
+        }
+        /* controls */
+        
+        .cover {
+            height: 220px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #082031, #04202a);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--muted);
+            font-weight: 600
+        }
+        
+        .meta {
+            margin-top: 12px
+        }
+        
+        .meta .title {
+            font-weight: 700
+        }
+        
+        .meta .artist {
+            color: var(--muted);
+            font-size: 13px
+        }
+        
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 12px
+        }
+        
+        .btn {
+            background: var(--glass);
+            border: none;
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            color: inherit
+        }
+        
+        .big {
+            padding: 14px;
+            border-radius: 10px
+        }
+        
+        .progress {
+            width: 100%;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 999px;
+            overflow: hidden;
+            cursor: pointer
+        }
+        
+        .progress .bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent), #60a5fa);
+        }
+        
+        .playlist {
+            max-height: 420px;
+            overflow: auto;
+            padding: 8px
+        }
+        
+        .track {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px;
+            border-radius: 6px;
+            cursor: pointer
+        }
+        
+        .track:hover {
+            background: rgba(255, 255, 255, 0.02)
+        }
+        
+        .track.active {
+            background: linear-gradient(90deg, rgba(6, 182, 212, 0.08), rgba(96, 165, 250, 0.03));
+            border-left: 4px solid var(--accent);
+            padding-left: 6px
+        }
+        
+        .small {
+            font-size: 13px;
+            color: var(--muted)
+        }
+        
+        .file-drop {
+            height: 86px;
+            border: 2px dashed rgba(255, 255, 255, 0.04);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            color: var(--muted);
+            margin-bottom: 10px
+        }
+        
+        .row {
+            display: flex;
+            gap: 8px;
+            align-items: center
+        }
+        
+        input[type=file] {
+            display: none
+        }
+        
+        footer {
+            margin-top: 12px;
+            color: var(--muted);
+            font-size: 13px
+        }
+        /* responsive */
+        
+        @media (max-width:880px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+            .right {
+                order: 2
+            }
+            .left {
+                order: 1
+            }
+            .cover {
+                height: 180px
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="player" role="application" aria-label="Webový MP3 přehrávač">
+        <div class="grid">
+            <section class="left">
+                <h1>MP3 přehrávač</h1>
+                <p class="sub">Přetáhni sem soubory nebo je přidej pomocí tlačítka. Podporuje playlist, přeskakování, shuffle a ukládání do localStorage.</p>
+
+                <div class="file-drop" id="drop">Přetáhni sem MP3</div>
+                <div style="display:flex;gap:8px;margin-bottom:8px">
+                    <label class="btn" for="fileInput">Vybrat soubory</label>
+                    <input id="fileInput" type="file" accept="audio/*" multiple />
+                    <button class="btn" id="clear">Vymazat playlist</button>
+                </div>
+
+                <div class="cover" id="cover">No cover</div>
+                <div class="meta">
+                    <div class="title" id="title">Žádný soubor</div>
+                    <div class="artist" id="artist">-</div>
+                </div>
+
+                <div class="controls">
+                    <button class="btn" id="prev">⏮</button>
+                    <button class="btn big" id="play">▶️</button>
+                    <button class="btn" id="next">⏭</button>
+                    <div style="flex:1">
+                        <div class="progress" id="progress" aria-label="Postup přehrávání">
+                            <div class="bar" id="bar"></div>
+                        </div>
+                        <div class="row" style="justify-content:space-between;margin-top:6px"><span class="small" id="current">00:00</span><span class="small" id="duration">00:00</span></div>
+                    </div>
+                </div>
+
+                <div class="row" style="margin-top:12px">
+                    <label class="small">Hlasitost</label>
+                    <input id="vol" type="range" min="0" max="1" step="0.01" value="0.9" />
+                    <button class="btn" id="shuffle">🔀</button>
+                    <button class="btn" id="loop">🔁</button>
+                </div>
+
+            </section>
+
+            <aside class="right">
+                <h1 style="font-size:15px;margin-bottom:6px">Playlist</h1>
+                <div class="playlist" id="playlist" tabindex="0" aria-label="Playlist skladeb"></div>
+                <footer>Tip: použij šipky ← → pro přeskakování, mezerník pro pauzu.</footer>
+            </aside>
+        </div>
+    </main>
+
+    <audio id="audio" preload="metadata"></audio>
+
+    <script>
+        // Jednoduchý, spolehlivý přehrávač - žádné knihovny
+        const fileInput = document.getElementById('fileInput');
+        const drop = document.getElementById('drop');
+        const playlistEl = document.getElementById('playlist');
+        const audio = document.getElementById('audio');
+        const playBtn = document.getElementById('play');
+        const prevBtn = document.getElementById('prev');
+        const nextBtn = document.getElementById('next');
+        const bar = document.getElementById('bar');
+        const progress = document.getElementById('progress');
+        const titleEl = document.getElementById('title');
+        const artistEl = document.getElementById('artist');
+        const currentEl = document.getElementById('current');
+        const durationEl = document.getElementById('duration');
+        const vol = document.getElementById('vol');
+        const shuffleBtn = document.getElementById('shuffle');
+        const loopBtn = document.getElementById('loop');
+        const clearBtn = document.getElementById('clear');
+        const cover = document.getElementById('cover');
+
+        let tracks = []; // {name, file, url}
+        let index = 0;
+        let isPlaying = false;
+        let isShuffle = false;
+
+        // Load saved playlist from localStorage
+        try {
+            const saved = JSON.parse(localStorage.getItem('mp3_playlist_v1') || 'null');
+            if (saved && saved.length) {
+                // saved entries are {name, dataUrl} not implemented for security - we'll ignore restoring file objects
+            }
+        } catch (e) { /* ignore */ }
+
+        function formatTime(s) {
+            if (!isFinite(s)) return '00:00';
+            const m = Math.floor(s / 60).toString().padStart(2, '0');
+            const sec = Math.floor(s % 60).toString().padStart(2, '0');
+            return `${m}:${sec}`;
+        }
+
+        function refreshPlaylist() {
+            playlistEl.innerHTML = '';
+            tracks.forEach((t, i) => {
+                const div = document.createElement('div');
+                div.className = 'track' + (i === index ? ' active' : '');
+                div.dataset.i = i;
+                const left = document.createElement('div');
+                left.innerHTML = `<div style="font-weight:600">${escapeHtml(t.name)}</div><div class="small">${t.file.type || ''} ${Math.round(t.file.size/1024)} KB</div>`;
+                const right = document.createElement('div');
+                right.innerHTML = `<button class="btn" data-i="${i}">▶</button>`;
+                div.appendChild(left);
+                div.appendChild(right);
+                div.addEventListener('click', (e) => {
+                    if (e.target && e.target.tagName === 'BUTTON') return; // clicking the small play button will be handled separately
+                    playIndex(i);
+                });
+                right.querySelector('button').addEventListener('click', (e) => {
+                    playIndex(i);
+                    e.stopPropagation();
+                });
+                playlistEl.appendChild(div);
+            });
+        }
+
+        function escapeHtml(s) {
+            return s.replace(/[&<>"']/g, c => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": "&#39;"
+            })[c]);
+        }
+
+        function addFiles(fileList) {
+            const arr = Array.from(fileList).filter(f => f.type.startsWith('audio/') || f.name.match(/\.mp3$/i));
+            arr.forEach(f => {
+                tracks.push({
+                    name: f.name.replace(/\.(mp3|wav|ogg|m4a)$/i, ''),
+                    file: f,
+                    url: URL.createObjectURL(f)
+                });
+            });
+            if (tracks.length && !audio.src) {
+                index = 0;
+                loadIndex(index);
+            }
+            refreshPlaylist();
+            savePlaylistStub();
+        }
+
+        function savePlaylistStub() {
+            // We cannot persist File objects to localStorage reliably. We'll save names only as a convenience.
+            try {
+                localStorage.setItem('mp3_playlist_v1', JSON.stringify(tracks.map(t => t.name)))
+            } catch (e) {}
+        }
+
+        function loadIndex(i) {
+            if (!tracks[i]) return;
+            index = i;
+            audio.src = tracks[i].url;
+            titleEl.textContent = tracks[i].name;
+            artistEl.textContent = '';
+            durationEl.textContent = '00:00';
+            currentEl.textContent = '00:00';
+            setActiveInPlaylist();
+            // try to read metadata (very simple): set cover to file extension / name
+            cover.textContent = tracks[i].name.split('.').slice(0, 1).join('');
+        }
+
+        function setActiveInPlaylist() {
+            Array.from(playlistEl.children).forEach((c, ci) => c.classList.toggle('active', ci === index));
+        }
+
+        function playIndex(i) {
+            if (i < 0 || i >= tracks.length) return;
+            if (index !== i) {
+                loadIndex(i)
+            }
+            audio.play();
+        }
+
+        playBtn.addEventListener('click', () => {
+            if (!audio.src) return;
+            if (audio.paused) audio.play();
+            else audio.pause();
+        });
+
+        prevBtn.addEventListener('click', () => {
+            if (isShuffle) playRandom();
+            else playIndex((index - 1 + tracks.length) % tracks.length);
+        });
+        nextBtn.addEventListener('click', () => {
+            if (isShuffle) playRandom();
+            else playIndex((index + 1) % tracks.length);
+        });
+
+        audio.addEventListener('play', () => {
+            isPlaying = true;
+            playBtn.textContent = '⏸';
+        });
+        audio.addEventListener('pause', () => {
+            isPlaying = false;
+            playBtn.textContent = '▶️';
+        });
+        audio.addEventListener('timeupdate', () => {
+            const p = (audio.currentTime / audio.duration) * 100 || 0;
+            bar.style.width = p + '%';
+            currentEl.textContent = formatTime(audio.currentTime);
+            durationEl.textContent = formatTime(audio.duration);
+        });
+        audio.addEventListener('ended', () => {
+            if (audio.loop) return; // if loop is on, browser handles it
+            if (isShuffle) playRandom();
+            else nextBtn.click();
+        });
+
+        progress.addEventListener('click', (e) => {
+            if (!audio.duration) return;
+            const rect = progress.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const pct = x / rect.width;
+            audio.currentTime = pct * audio.duration;
+        });
+
+        vol.addEventListener('input', () => {
+            audio.volume = vol.value
+        });
+
+        fileInput.addEventListener('change', (e) => addFiles(e.target.files));
+
+        // Drag & drop
+        ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, (e) => {
+            e.preventDefault();
+            drop.style.borderColor = 'rgba(6,182,212,0.6)'
+        }));
+        ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, (e) => {
+            e.preventDefault();
+            drop.style.borderColor = 'rgba(255,255,255,0.04)'
+        }));
+        drop.addEventListener('drop', (e) => {
+            if (e.dataTransfer.files) addFiles(e.dataTransfer.files);
+        });
+
+        // Keyboard shortcuts
+        window.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                playBtn.click();
+            }
+            if (e.key === 'ArrowRight') {
+                nextBtn.click();
+            }
+            if (e.key === 'ArrowLeft') {
+                prevBtn.click();
+            }
+        });
+
+        shuffleBtn.addEventListener('click', () => {
+            isShuffle = !isShuffle;
+            shuffleBtn.style.opacity = isShuffle ? 1 : 0.6
+        });
+        loopBtn.addEventListener('click', () => {
+            audio.loop = !audio.loop;
+            loopBtn.style.opacity = audio.loop ? 1 : 0.6
+        });
+        clearBtn.addEventListener('click', () => {
+            tracks.forEach(t => {
+                URL.revokeObjectURL(t.url)
+            });
+            tracks = [];
+            audio.src = '';
+            refreshPlaylist();
+            titleEl.textContent = 'Žádný soubor';
+            artistEl.textContent = '-';
+            cover.textContent = 'No cover';
+            savePlaylistStub();
+        });
+
+        function playRandom() {
+            if (!tracks.length) return;
+            const r = Math.floor(Math.random() * tracks.length);
+            playIndex(r);
+        }
+
+        // small helper: when clicking play on item
+        playlistEl.addEventListener('click', (e) => { /* delegated in create */ });
+
+        // initial dummy state
+        titleEl.textContent = 'Žádný soubor';
+        cover.textContent = 'No cover';
+    </script>
+</body>
+
+</html>
